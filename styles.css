@@ -1,0 +1,270 @@
+body {
+    font-family: Calibri, "Segoe UI", Arial, sans-serif;
+    background-color: #f4f4f9;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.calculator-container {
+    background: #fff;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    width: 100%;
+    max-width: 800px;
+    box-sizing: border-box;
+}
+.payslip-header {
+    text-align: left;
+    margin-bottom: 26px;
+    font-size: 11px;
+}
+.payslip-header h2 {
+    margin: 0 0 5px;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+}
+.company-address {
+    margin: 0 0 6px;
+    font-size: 11px;
+    color: #333;
+}
+.form-ref {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: bold;
+}
+.pay-month {
+    margin: 0;
+    font-size: 11px;
+    font-weight: bold;
+}
+.controls {
+    background: #f7f7fb;
+    border: 1px solid #e2e2ea;
+    border-radius: 6px;
+    padding: 14px;
+    margin-bottom: 18px;
+}
+.control-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+.field {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.field label {
+    font-size: 12px;
+    white-space: nowrap;
+}
+input[type="number"],
+input[type="text"],
+input[type="month"] {
+    padding: 6px 8px;
+    font-size: 14px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+}
+input[type="number"] { width: 140px; }
+input[type="text"] { width: 180px; }
+#offDays { width: 180px; }
+input[type="file"] { max-width: 100%; }
+input::placeholder { color: #999; }
+.template-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: center;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px dashed #d8d8e4;
+}
+.template-status {
+    font-size: 12px;
+    color: #444;
+}
+.template-status.error {
+    color: #b00020;
+    font-weight: bold;
+}
+.actions {
+    display: flex;
+    gap: 10px;
+}
+button {
+    padding: 8px 16px;
+    font-size: 14px;
+    background-color: #007bff;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+button:hover {
+    background-color: #0056b3;
+}
+button.secondary {
+    background-color: #2b7a3d;
+}
+button.secondary:hover {
+    background-color: #1f5c2d;
+}
+button.pdf {
+    background-color: #b03a2e;
+}
+button.pdf:hover {
+    background-color: #8c2c22;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+    font-size: 14px;
+}
+th, td {
+    border: 1px solid #000;
+    padding: 8px 12px;
+    text-align: left;
+}
+th {
+    background-color: #f0f0f0;
+    font-weight: bold;
+}
+.bold-row {
+    font-weight: bold;
+}
+.meta-row td {
+    border: none;
+    padding: 3px 12px;
+    font-size: 13px;
+}
+.meta-row td + td {
+    border-left: 1px solid #000;
+}
+.disclaimer {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 11px;
+    font-style: italic;
+    color: #444;
+}
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+@media screen and (max-width: 640px) {
+    body {
+        padding: 10px;
+    }
+    .calculator-container {
+        padding: 12px;
+        border-radius: 6px;
+    }
+    .payslip-header {
+        margin-bottom: 18px;
+    }
+    .controls {
+        padding: 10px;
+    }
+    .template-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .control-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+    .field {
+        justify-content: space-between;
+        width: 100%;
+        flex-wrap: wrap;
+    }
+    .field label {
+        font-size: 11px;
+    }
+    .field input {
+        width: auto;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    #offDays {
+        width: auto;
+    }
+    #workingDaysHint {
+        flex: 1 1 100%;
+        width: 100%;
+        margin-top: 2px;
+    }
+    .actions {
+        flex-wrap: wrap;
+    }
+    .actions button {
+        flex: 1 1 45%;
+    }
+    table {
+        min-width: 620px;
+        font-size: 12px;
+    }
+    th, td {
+        padding: 6px 8px;
+    }
+    .meta-row td {
+        padding: 3px 8px;
+        font-size: 12px;
+    }
+}
+@media screen and (max-width: 360px) {
+    .actions button {
+        flex: 1 1 100%;
+    }
+}
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 12mm;
+    }
+    body {
+        background: #fff;
+        padding: 0;
+        display: block;
+    }
+    .calculator-container {
+        box-shadow: none;
+        border-radius: 0;
+        width: 100%;
+        max-width: none;
+        padding: 0;
+    }
+    .controls {
+        display: none !important;
+    }
+    .table-wrap {
+        overflow: visible !important;
+    }
+    table {
+        margin-top: 16px;
+        border-collapse: collapse !important;
+    }
+    table, th, td {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+    th, td {
+        border: 1px solid #000 !important;
+    }
+    .meta-row td {
+        border: none !important;
+    }
+    .meta-row td + td {
+        border-left: 1px solid #000 !important;
+    }
+}
