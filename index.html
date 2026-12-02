@@ -92,6 +92,13 @@
             </div>
         </div>
 
+        <div class="remember-row">
+            <label for="rememberData">
+                <input type="checkbox" id="rememberData" onchange="toggleRememberData()">
+                Remember data temporarily (cleared when browser closes)
+            </label>
+        </div>
+
         <div class="actions">
             <button onclick="calculatePayslip()">Calculate</button>
             <button type="button" class="secondary" onclick="saveDocx()">Save as DOCX</button>

@@ -94,6 +94,21 @@ input::placeholder { color: #999; }
     color: #b00020;
     font-weight: bold;
 }
+.remember-row {
+    margin-bottom: 12px;
+    font-size: 12px;
+}
+.remember-row label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+.remember-row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
 .actions {
     display: flex;
     gap: 10px;
@@ -173,6 +188,9 @@ th {
     }
     .controls {
         padding: 10px;
+    }
+    .remember-row {
+        font-size: 11px;
     }
     .template-row {
         flex-direction: column;

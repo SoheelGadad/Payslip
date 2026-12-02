@@ -76,6 +76,140 @@ function syncOffDays() {
     refreshWorkingDays(true);
 }
 
+var REMEMBER_KEY = "payslipRememberedData";
+var rememberFieldIds = [
+    "empName", "empDesg", "empUan", "empEsi",
+    "workedDays", "offDays", "otHours", "otRate",
+    "hraAmount", "bonusAmount", "leaveAmount",
+    "grossOverride", "pfOverride", "esiOverride", "payMonth"
+];
+var cookieSupport = null;
+
+function cookiesAvailable() {
+    if (cookieSupport !== null) {
+        return cookieSupport;
+    }
+    try {
+        document.cookie = "__payslip_probe=1; path=/; SameSite=Lax";
+        cookieSupport = document.cookie.indexOf("__payslip_probe=1") !== -1;
+        document.cookie = "__payslip_probe=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
+    } catch (error) {
+        cookieSupport = false;
+    }
+    return cookieSupport;
+}
+
+function readRememberedData() {
+    if (cookiesAvailable()) {
+        var prefix = REMEMBER_KEY + "=";
+        var parts = document.cookie ? document.cookie.split("; ") : [];
+        for (var i = 0; i < parts.length; i++) {
+            if (parts[i].indexOf(prefix) === 0) {
+                return decodeURIComponent(parts[i].substring(prefix.length));
+            }
+        }
+        return "";
+    }
+    try {
+        return sessionStorage.getItem(REMEMBER_KEY) || "";
+    } catch (error) {
+        return "";
+    }
+}
+
+function writeRememberedData(json) {
+    if (cookiesAvailable()) {
+        try {
+            document.cookie = REMEMBER_KEY + "=" + encodeURIComponent(json) + "; path=/; SameSite=Lax";
+        } catch (error) {
+            return;
+        }
+        return;
+    }
+    try {
+        sessionStorage.setItem(REMEMBER_KEY, json);
+    } catch (error) {}
+}
+
+function eraseRememberedData() {
+    if (cookiesAvailable()) {
+        try {
+            document.cookie = REMEMBER_KEY + "=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
+        } catch (error) {}
+        return;
+    }
+    try {
+        sessionStorage.removeItem(REMEMBER_KEY);
+    } catch (error) {}
+}
+
+function saveRememberedData() {
+    var box = document.getElementById("rememberData");
+    if (!box || !box.checked) {
+        return;
+    }
+    var data = {};
+    for (var i = 0; i < rememberFieldIds.length; i++) {
+        var element = document.getElementById(rememberFieldIds[i]);
+        if (element) {
+            data[rememberFieldIds[i]] = element.value;
+        }
+    }
+    writeRememberedData(JSON.stringify(data));
+}
+
+function loadRememberedData() {
+    var raw = readRememberedData();
+    if (!raw) {
+        return false;
+    }
+    var data;
+    try {
+        data = JSON.parse(raw);
+    } catch (error) {
+        return false;
+    }
+    if (!data || typeof data !== "object") {
+        return false;
+    }
+    var restored = false;
+    for (var i = 0; i < rememberFieldIds.length; i++) {
+        var id = rememberFieldIds[i];
+        if (typeof data[id] === "string") {
+            var element = document.getElementById(id);
+            if (element) {
+                element.value = data[id];
+                restored = true;
+            }
+        }
+    }
+    var box = document.getElementById("rememberData");
+    if (box) {
+        box.checked = restored;
+    }
+    return restored;
+}
+
+function toggleRememberData() {
+    var box = document.getElementById("rememberData");
+    if (box && box.checked) {
+        saveRememberedData();
+    } else {
+        eraseRememberedData();
+    }
+}
+
+function attachRememberListeners() {
+    for (var i = 0; i < rememberFieldIds.length; i++) {
+        var element = document.getElementById(rememberFieldIds[i]);
+        if (!element || typeof element.addEventListener !== "function") {
+            continue;
+        }
+        element.addEventListener("input", saveRememberedData);
+        element.addEventListener("change", saveRememberedData);
+    }
+}
+
 function calculatePayslip() {
     const workedDays = parseFloat(document.getElementById('workedDays').value);
     const otHours = parseFloat(document.getElementById('otHours').value);
@@ -653,5 +787,7 @@ function savePdf() {
     window.print();
 }
 
+loadRememberedData();
 document.getElementById('payMonthText').textContent = formatMonth(document.getElementById('payMonth').value);
 refreshWorkingDays(false);
+attachRememberListeners();
