@@ -119,6 +119,12 @@
         button.secondary:hover {
             background-color: #1f5c2d;
         }
+        button.pdf {
+            background-color: #b03a2e;
+        }
+        button.pdf:hover {
+            background-color: #8c2c22;
+        }
         table {
             width: 100%;
             border-collapse: collapse;
@@ -151,6 +157,34 @@
             font-size: 11px;
             font-style: italic;
             color: #444;
+        }
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 12mm;
+            }
+            body {
+                background: #fff;
+                padding: 0;
+                display: block;
+            }
+            .calculator-container {
+                box-shadow: none;
+                border-radius: 0;
+                width: 100%;
+                max-width: none;
+                padding: 0;
+            }
+            .controls {
+                display: none !important;
+            }
+            table {
+                margin-top: 16px;
+            }
+            th {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
         }
     </style>
 </head>
@@ -230,6 +264,7 @@
         <div class="actions">
             <button onclick="calculatePayslip()">Calculate</button>
             <button type="button" class="secondary" onclick="saveDocx()">Save as DOCX</button>
+            <button type="button" class="pdf" onclick="savePdf()">Save as PDF</button>
         </div>
     </div>
 
@@ -330,6 +365,11 @@
             return value;
         }
         return MONTH_NAMES[monthIndex] + " " + parts[0];
+    }
+
+    function safeFilePart(text, fallback) {
+        var cleaned = String(text).replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
+        return cleaned || fallback;
     }
 
     function calculatePayslip() {
@@ -837,11 +877,6 @@
             console.warn("only " + result.replaced + " of " + result.expected + " template cells were updated");
         }
 
-        function safeFilePart(text, fallback) {
-            var cleaned = String(text).replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
-            return cleaned || fallback;
-        }
-
         var fileName = "Payslip_" +
             safeFilePart(values.name, "employee") + "_" +
             safeFilePart(values.month, "NA") + ".docx";
@@ -856,6 +891,25 @@
         setTimeout(function () {
             URL.revokeObjectURL(url);
         }, 1000);
+    }
+
+    function savePdf() {
+        if (!calculatePayslip()) {
+            return;
+        }
+
+        var name = safeFilePart(document.getElementById('empName').value, "employee");
+        var month = safeFilePart(document.getElementById('payMonthText').textContent, "NA");
+        var previousTitle = document.title;
+        document.title = "Payslip_" + name + "_" + month;
+
+        function restore() {
+            document.title = previousTitle;
+            window.removeEventListener("afterprint", restore);
+        }
+
+        window.addEventListener("afterprint", restore);
+        window.print();
     }
 </script>
 
