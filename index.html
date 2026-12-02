@@ -202,6 +202,10 @@
                 <input type="number" id="otHours" step="0.5" min="0" value="0">
             </div>
             <div class="field">
+                <label for="otRate"><strong>OT RATE/HR:</strong></label>
+                <input type="number" id="otRate" step="1" min="0" value="0">
+            </div>
+            <div class="field">
                 <label for="hraAmount"><strong>HRA:</strong></label>
                 <input type="number" id="hraAmount" step="1" min="0" value="3825">
             </div>
@@ -321,12 +325,17 @@
             return "";
         }
         const parts = value.split("-");
-        return MONTH_NAMES[parseInt(parts[1], 10) - 1] + " " + parts[0];
+        const monthIndex = parseInt(parts[1], 10) - 1;
+        if (!parts[0] || isNaN(monthIndex) || !MONTH_NAMES[monthIndex]) {
+            return value;
+        }
+        return MONTH_NAMES[monthIndex] + " " + parts[0];
     }
 
     function calculatePayslip() {
         const workedDays = parseFloat(document.getElementById('workedDays').value);
         const otHours = parseFloat(document.getElementById('otHours').value);
+        const otRate = parseFloat(document.getElementById('otRate').value);
         const standardDays = 26;
 
         if (isNaN(workedDays) || workedDays < 0) {
@@ -348,12 +357,20 @@
             return false;
         }
 
+        if (isNaN(otRate) || otRate < 0) {
+            alert("Please enter a valid OT rate (0 or more).");
+            return false;
+        }
+
+        const safeOtHours = isNaN(otHours) || otHours < 0 ? 0 : otHours;
+
         const earnedBasic = Math.round((baseBasic / standardDays) * workedDays);
         const earnedHRA = Math.round((hraAmount / standardDays) * workedDays);
         const earnedBonus = Math.round((bonusAmount / standardDays) * workedDays);
         const earnedLeave = Math.round((leaveAmount / standardDays) * workedDays);
+        const earnedOT = Math.round(safeOtHours * otRate);
 
-        const totalGross = earnedBasic + earnedHRA + earnedBonus + earnedLeave;
+        const totalGross = earnedBasic + earnedHRA + earnedBonus + earnedLeave + earnedOT;
 
         const pf = Math.round((basePF / standardDays) * workedDays);
         const fullMonthGross = baseBasic + hraAmount + bonusAmount + leaveAmount;
@@ -379,19 +396,21 @@
         document.getElementById('outUan').textContent = document.getElementById('empUan').value;
         document.getElementById('outEsi').textContent = document.getElementById('empEsi').value;
         document.getElementById('outWorkedDays').textContent = workedDays;
-        document.getElementById('outOtHours').textContent = isNaN(otHours) ? 0 : otHours;
+        document.getElementById('outOtHours').textContent = safeOtHours;
         document.getElementById('payMonthText').textContent = formatMonth(document.getElementById('payMonth').value);
 
         document.getElementById('rateBasic').textContent = baseBasic;
         document.getElementById('rateHRA').textContent = Math.round(hraAmount);
         document.getElementById('rateBonus').textContent = Math.round(bonusAmount);
         document.getElementById('rateLeave').textContent = Math.round(leaveAmount);
+        document.getElementById('rateOT').textContent = Math.round(otRate);
         document.getElementById('grossRate').textContent = Math.round(fullMonthGross);
 
         document.getElementById('earnBasic').textContent = earnedBasic;
         document.getElementById('earnHRA').textContent = earnedHRA;
         document.getElementById('earnBonus').textContent = earnedBonus;
         document.getElementById('earnLeave').textContent = earnedLeave;
+        document.getElementById('earnOT').textContent = earnedOT;
         document.getElementById('totalGross').textContent = totalGross;
 
         document.getElementById('dedPF').textContent = pf;
@@ -443,6 +462,9 @@
         var entries = [];
 
         for (var n = 0; n < total; n++) {
+            if (offset + 46 > bytes.length) {
+                throw new Error("corrupt zip directory");
+            }
             if (view.getUint32(offset, true) !== 0x02014b50) {
                 throw new Error("corrupt zip directory");
             }
@@ -464,6 +486,9 @@
 
     function entryData(bytes, entry) {
         var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        if (entry.localOffset + 30 > bytes.length) {
+            throw new Error("corrupt zip entry: " + entry.name);
+        }
         var nameLen = view.getUint16(entry.localOffset + 26, true);
         var extraLen = view.getUint16(entry.localOffset + 28, true);
         var start = entry.localOffset + 30 + nameLen + extraLen;
@@ -476,6 +501,11 @@
         }
         var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
         return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+
+    async function entryBytes(bytes, entry) {
+        var data = entryData(bytes, entry);
+        return entry.method === 0 ? data : await inflateRaw(data);
     }
 
     function buildZip(entries) {
@@ -509,7 +539,7 @@
             recordView.setUint32(0, 0x02014b50, true);
             recordView.setUint16(4, 20, true);
             recordView.setUint16(6, 20, true);
-            recordView.setUint16(8, entry.method, true);
+            recordView.setUint16(10, entry.method, true);
             recordView.setUint16(14, 0x21, true);
             recordView.setUint32(16, crc, true);
             recordView.setUint32(20, data.length, true);
@@ -574,7 +604,7 @@
     function rewriteParagraph(xml, marker, newText) {
         var paragraph = /<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g;
         return xml.replace(paragraph, function (block) {
-            return block.indexOf(marker) === -1 ? block : replaceRuns(block, newText);
+            return concatRuns(block).indexOf(marker) === -1 ? block : replaceRuns(block, newText);
         });
     }
 
@@ -601,7 +631,7 @@
                 throw new Error("word/document.xml is missing, so this is not a Word document");
             }
 
-            var xml = new TextDecoder().decode(await inflateRaw(entryData(bytes, documentEntry)));
+            var xml = new TextDecoder().decode(await entryBytes(bytes, documentEntry));
             if (xml.indexOf("PAYSLIP") === -1 || xml.indexOf("NET WAGES") === -1) {
                 throw new Error("this does not look like a payslip template");
             }
@@ -622,7 +652,7 @@
             return entry.name === "word/document.xml";
         })[0];
 
-        var xml = new TextDecoder().decode(await inflateRaw(entryData(bytes, documentEntry)));
+        var xml = new TextDecoder().decode(await entryBytes(bytes, documentEntry));
         xml = rewriteParagraph(xml, "PAYSLIP FOR THE MONTH OF", "PAYSLIP FOR THE MONTH OF " + values.month);
 
         var cellPattern = /<w:tc(?:\s[^>]*)?>[\s\S]*?<\/w:tc>/g;
@@ -658,14 +688,18 @@
         put(find(labelled("NAME:")), "NAME: " + values.name);
         put(find(labelled("DESG:")), "DESG: " + values.desg);
         put(find(labelled("WORKED DAYS:")), "WORKED DAYS: " + values.workedDays);
-        put(find(labelled("OT HOURS:")), "OT HOURS:" + values.otHours);
-        put(find(labelled("ESI:")), "ESI:" + values.esiNo);
-        put(find(labelled("UAN:")), "UAN:" + values.uan);
+        put(find(labelled("OT HOURS:")), "OT HOURS: " + values.otHours);
+        put(find(labelled("ESI:")), "ESI: " + values.esiNo);
+        put(find(labelled("UAN:")), "UAN: " + values.uan);
 
         values.earnings.forEach(function (earning) {
             var index = find(function (text) {
                 return text === earning.label;
             });
+            if (index < 0) {
+                console.warn("template row not found:", earning.label);
+                return;
+            }
             put(index + 1, earning.rate);
             put(index + 2, earning.earned);
         });
@@ -674,22 +708,40 @@
             var index = find(function (text) {
                 return text === deduction.label;
             });
+            if (index < 0) {
+                console.warn("template row not found:", deduction.label);
+                return;
+            }
             put(index + 1, deduction.amount);
         });
 
         var grossIndex = find(function (text) {
             return text === "GROSS EARNINGS";
         });
-        put(grossIndex + 1, values.grossRate);
-        put(grossIndex + 2, values.gross);
+        if (grossIndex >= 0) {
+            put(grossIndex + 1, values.grossRate);
+            put(grossIndex + 2, values.gross);
+        } else {
+            console.warn("template row not found:", "GROSS EARNINGS");
+        }
 
-        put(find(function (text) {
+        var totalDedIndex = find(function (text) {
             return text === "TOTAL DEDUCTIONS";
-        }) + 1, values.totalDed);
+        });
+        if (totalDedIndex >= 0) {
+            put(totalDedIndex + 1, values.totalDed);
+        } else {
+            console.warn("template row not found:", "TOTAL DEDUCTIONS");
+        }
 
-        put(find(function (text) {
+        var netIndex = find(function (text) {
             return text === "NET WAGES";
-        }) + 1, values.net);
+        });
+        if (netIndex >= 0) {
+            put(netIndex + 1, values.net);
+        } else {
+            console.warn("template row not found:", "NET WAGES");
+        }
 
         var cursor = 0;
         var replaced = 0;
@@ -785,9 +837,14 @@
             console.warn("only " + result.replaced + " of " + result.expected + " template cells were updated");
         }
 
+        function safeFilePart(text, fallback) {
+            var cleaned = String(text).replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "");
+            return cleaned || fallback;
+        }
+
         var fileName = "Payslip_" +
-            (values.name.replace(/\s+/g, "_") || "employee") + "_" +
-            (values.month.replace(/\s+/g, "_") || "NA") + ".docx";
+            safeFilePart(values.name, "employee") + "_" +
+            safeFilePart(values.month, "NA") + ".docx";
 
         var url = URL.createObjectURL(result.blob);
         var link = document.createElement("a");
