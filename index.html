@@ -180,10 +180,20 @@
             }
             table {
                 margin-top: 16px;
+                border-collapse: collapse !important;
             }
-            th {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
+            table, th, td {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            th, td {
+                border: 1px solid #000 !important;
+            }
+            .meta-row td {
+                border: none !important;
+            }
+            .meta-row td + td {
+                border-left: 1px solid #000 !important;
             }
         }
     </style>
@@ -232,6 +242,11 @@
                 <input type="number" id="workedDays" step="0.5" min="0" max="31" value="26">
             </div>
             <div class="field">
+                <label for="offDays"><strong>OFF DAYS (Sun/Hol):</strong></label>
+                <input type="number" id="offDays" step="1" min="0" value="0" onchange="refreshWorkingDays(true)">
+                <span class="template-status" id="workingDaysHint"></span>
+            </div>
+            <div class="field">
                 <label for="otHours"><strong>OT HOURS:</strong></label>
                 <input type="number" id="otHours" step="0.5" min="0" value="0">
             </div>
@@ -252,12 +267,20 @@
                 <input type="number" id="leaveAmount" step="1" min="0" value="737">
             </div>
             <div class="field">
+                <label for="grossOverride"><strong>GROSS (auto if blank):</strong></label>
+                <input type="number" id="grossOverride" step="1" min="0" placeholder="Auto">
+            </div>
+            <div class="field">
+                <label for="pfOverride"><strong>PF (auto if blank):</strong></label>
+                <input type="number" id="pfOverride" step="1" min="0" placeholder="Auto">
+            </div>
+            <div class="field">
                 <label for="esiOverride"><strong>ESI (auto if blank):</strong></label>
                 <input type="number" id="esiOverride" step="1" min="0" placeholder="Auto">
             </div>
             <div class="field">
                 <label for="payMonth"><strong>MONTH:</strong></label>
-                <input type="month" id="payMonth" value="2026-03">
+                <input type="month" id="payMonth" value="2026-03" onchange="syncOffDays()">
             </div>
         </div>
 
@@ -372,11 +395,80 @@
         return cleaned || fallback;
     }
 
+    function getMonthDays(value) {
+        if (!value) {
+            return 0;
+        }
+        var parts = value.split("-");
+        var year = parseInt(parts[0], 10);
+        var month = parseInt(parts[1], 10);
+        if (isNaN(year) || isNaN(month)) {
+            return 0;
+        }
+        return new Date(year, month, 0).getDate();
+    }
+
+    function countSundaysInMonth(value) {
+        var total = getMonthDays(value);
+        if (!total) {
+            return 0;
+        }
+        var parts = value.split("-");
+        var year = parseInt(parts[0], 10);
+        var month = parseInt(parts[1], 10) - 1;
+        var count = 0;
+        for (var d = 1; d <= total; d++) {
+            if (new Date(year, month, d).getDay() === 0) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    function refreshWorkingDays(updateWorkedDays) {
+        var monthValue = document.getElementById('payMonth').value;
+        var total = getMonthDays(monthValue);
+        var off = parseFloat(document.getElementById('offDays').value);
+        if (isNaN(off) || off < 0) {
+            off = 0;
+        }
+        var working = total > 0 ? Math.max(0, total - off) : 26;
+        var hint = document.getElementById('workingDaysHint');
+        if (hint) {
+            hint.textContent = total > 0
+                ? 'Days in month: ' + total + ' · Working days: ' + Math.round(working)
+                : '';
+        }
+        if (updateWorkedDays && total > 0) {
+            document.getElementById('workedDays').value = Math.round(working);
+        }
+    }
+
+    function syncOffDays() {
+        var monthValue = document.getElementById('payMonth').value;
+        document.getElementById('offDays').value = countSundaysInMonth(monthValue);
+        refreshWorkingDays(true);
+    }
+
     function calculatePayslip() {
         const workedDays = parseFloat(document.getElementById('workedDays').value);
         const otHours = parseFloat(document.getElementById('otHours').value);
         const otRate = parseFloat(document.getElementById('otRate').value);
         const standardDays = 26;
+
+        const payMonthValue = document.getElementById('payMonth').value;
+        const totalDays = getMonthDays(payMonthValue);
+        const offDaysRaw = document.getElementById('offDays').value.trim();
+        let offDays = offDaysRaw === "" ? countSundaysInMonth(payMonthValue) : parseFloat(offDaysRaw);
+        if (isNaN(offDays) || offDays < 0) {
+            alert("Please enter a valid number of off days.");
+            return false;
+        }
+        const workingDaysInMonth = totalDays > 0 ? Math.round(totalDays - offDays) : standardDays;
+        if (workingDaysInMonth <= 0) {
+            alert("Off days must be less than the number of days in the selected month.");
+            return false;
+        }
 
         if (isNaN(workedDays) || workedDays < 0) {
             alert("Please enter a valid number of working days.");
@@ -404,21 +496,43 @@
 
         const safeOtHours = isNaN(otHours) || otHours < 0 ? 0 : otHours;
 
-        const earnedBasic = Math.round((baseBasic / standardDays) * workedDays);
-        const earnedHRA = Math.round((hraAmount / standardDays) * workedDays);
-        const earnedBonus = Math.round((bonusAmount / standardDays) * workedDays);
-        const earnedLeave = Math.round((leaveAmount / standardDays) * workedDays);
+        const earnedBasic = Math.round((baseBasic / workingDaysInMonth) * workedDays);
+        const earnedHRA = Math.round((hraAmount / workingDaysInMonth) * workedDays);
+        const earnedBonus = Math.round((bonusAmount / workingDaysInMonth) * workedDays);
+        const earnedLeave = Math.round((leaveAmount / workingDaysInMonth) * workedDays);
         const earnedOT = Math.round(safeOtHours * otRate);
 
-        const totalGross = earnedBasic + earnedHRA + earnedBonus + earnedLeave + earnedOT;
+        let totalGross = earnedBasic + earnedHRA + earnedBonus + earnedLeave + earnedOT;
 
-        const pf = Math.round((basePF / standardDays) * workedDays);
+        const pfOverride = document.getElementById('pfOverride').value.trim();
+        let pf = Math.round((basePF / workingDaysInMonth) * workedDays);
+        if (pfOverride !== "") {
+            const parsedPF = parseFloat(pfOverride);
+            if (isNaN(parsedPF) || parsedPF < 0) {
+                alert("Please enter a valid PF amount, or leave it blank to calculate it automatically.");
+                return false;
+            }
+            pf = Math.round(parsedPF);
+        }
         const fullMonthGross = baseBasic + hraAmount + bonusAmount + leaveAmount;
+
+        const grossOverride = document.getElementById('grossOverride').value.trim();
+        let effectiveFullMonthGross = fullMonthGross;
+        if (grossOverride !== "") {
+            const parsedGross = parseFloat(grossOverride);
+            if (isNaN(parsedGross) || parsedGross < 0) {
+                alert("Please enter a valid gross amount, or leave it blank to calculate it automatically.");
+                return false;
+            }
+            effectiveFullMonthGross = Math.round(parsedGross);
+            totalGross = effectiveFullMonthGross;
+        }
+
         const esiOverride = document.getElementById('esiOverride').value.trim();
 
         let esi;
         if (esiOverride === "") {
-            esi = workedDays >= standardDays ? Math.round(fullMonthGross * 0.0075) : 0;
+            esi = workedDays >= workingDaysInMonth ? Math.round(effectiveFullMonthGross * 0.0075) : 0;
         } else {
             esi = parseFloat(esiOverride);
             if (isNaN(esi) || esi < 0) {
@@ -444,7 +558,7 @@
         document.getElementById('rateBonus').textContent = Math.round(bonusAmount);
         document.getElementById('rateLeave').textContent = Math.round(leaveAmount);
         document.getElementById('rateOT').textContent = Math.round(otRate);
-        document.getElementById('grossRate').textContent = Math.round(fullMonthGross);
+        document.getElementById('grossRate').textContent = Math.round(effectiveFullMonthGross);
 
         document.getElementById('earnBasic').textContent = earnedBasic;
         document.getElementById('earnHRA').textContent = earnedHRA;
@@ -911,7 +1025,10 @@
         window.addEventListener("afterprint", restore);
         window.print();
     }
+
+    syncOffDays();
 </script>
 
 </body>
 </html>
+
